@@ -4,16 +4,20 @@ Installing drivers: https://github.com/Nuand/bladeRF/releases/download/2025.10/b
 
 Download the latest Windows binary release of [libusb](https://github.com/libusb/libusb/releases) , including development headers.  [Version 1.0.30](https://github.com/libusb/libusb/releases/download/v1.0.30/libusb-1.0.30.7z).
 
+Installing [pthreads-win32](https://www.sourceware.org/pthreads-win32/)
+
 Installing [CMake](http://www.cmake.org/cmake/resources/software.html) 
 
 Building with CMake and Visual Studio Community 2017
-
+```bash
 git clone --depth 1 https://github.com/Nuand/bladeRF.git
 cd bladeRF/host
-
+```
 
 copy bladeRF.dll to C:\bladerf folder
+
 add C:\bladerf folder to system variables PATH
+
 win+r sysdm.cpl
 
 ```bash
