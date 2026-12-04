@@ -1,1 +1,4 @@
 # pythonSDRs
+
+- bladeRF
+- hackRF
