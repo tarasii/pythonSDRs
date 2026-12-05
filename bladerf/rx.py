@@ -21,7 +21,8 @@ num_transfers = 8
 buffer_size = 65536
 num_samples = num_buffers * num_transfers * buffer_size // bytes_per_sample
 
-#SDR = _bladerf.BladeRF(device_identifier=f"*:serial={sdrname}")
+#sdrname = "3e32"
+#sdr = _bladerf.BladeRF(device_identifier=f"*:serial={sdrname}")
 sdr = _bladerf.BladeRF()
 power = sdr.get_power_source()
 sdrname = sdr.devinfo.serial_str
