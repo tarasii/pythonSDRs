@@ -1,4 +1,4 @@
-from    bladerf         import _bladerf
+from bladerf import _bladerf
 import numpy as np
 import matplotlib.pyplot as plt
 import time
@@ -22,56 +22,54 @@ buffer_size = 65536
 num_samples = num_buffers * num_transfers * buffer_size // bytes_per_sample
 
 #SDR = _bladerf.BladeRF(device_identifier=f"*:serial={sdrname}")
-SDR = _bladerf.BladeRF()
-power = SDR.get_power_source()
-sdrname = SDR.devinfo.serial_str
+sdr = _bladerf.BladeRF()
+power = sdr.get_power_source()
+sdrname = sdr.devinfo.serial_str
 print(f"Power source for {sdrname}: {power}")
 
 ch = 0
-SDR_RX1 = SDR.Channel(_bladerf.CHANNEL_RX(ch))
-SDR_RX1.sample_rate = sample_rate
-SDR_RX1.bandwidth =  bandwidth
-SDR_RX1.gain_mode = _bladerf.GainMode.Manual 
-SDR_RX1.gain = RXgain
-#SDR_RX1.gain_mode = _bladerf.GainMode.FastAttack_AGC
+sdr_rx = sdr.Channel(_bladerf.CHANNEL_RX(ch))
+sdr_rx.sample_rate = sample_rate
+sdr_rx.bandwidth =  bandwidth
+sdr_rx.gain_mode = _bladerf.GainMode.Manual 
+sdr_rx.gain = RXgain
+#sdr_rx.gain_mode = _bladerf.GainMode.FastAttack_AGC
 
-buf = bytearray(buffer_size * bytes_per_sample)
 x = np.zeros(num_samples, dtype=np.complex64) # сховище для IQ-вибірок
+raw = np.empty((buffer_size, 2), dtype=np.int16) # I/Q int16-пари
 
-cnt = 0
 
-start_time = time.perf_counter()
-
-SDR_RX1.frequency = int (center_freq) 
-
-SDR.sync_config(layout = _bladerf.ChannelLayout.RX_X1, 
+sdr.sync_config(layout = _bladerf.ChannelLayout.RX_X1, 
     fmt = _bladerf.Format.SC16_Q11, 
     num_buffers    = num_buffers,
     buffer_size    = buffer_size, 
     num_transfers  = num_transfers,
     stream_timeout = 1000)
-#self.SDR.set_bias_tee(0, True)
+#sdr.set_bias_tee(0, True)
 
-SDR_RX1.enable = True
-num_samples_read = 0
-while True:
-    if num_samples > 0 and num_samples_read == num_samples:
-        break
-    elif num_samples > 0:
-        num = min(len(buf) // bytes_per_sample, num_samples - num_samples_read)
-    else:
-        num = len(buf) // bytes_per_sample
-    SDR.sync_rx(buf, num) # зчитування у буфер
-    samples = np.frombuffer(buf, dtype=np.int16)
-    samples = samples[0::2] + 1j * samples[1::2] # перетворення у комплексний тип
-    samples /= 2048.0 # масштабування до -1...1 (використовується 12-бітний ADC)
-    x[num_samples_read:num_samples_read + num] = samples[0:num] # збереження буфера у масиві вибірок
-    num_samples_read += num
-    cnt += 1
+sdr_rx.frequency = int (center_freq) 
+x = np.zeros(num_samples, dtype=np.complex64)
+raw = np.empty((buffer_size, 2), dtype=np.int16)
 
-SDR_RX1.enable = False
+def bladerf_capture_samples(sdr, sdr_rx, raw, out, num_samples, samples_per_buffer):
+    num_samples_read = 0
+    cnt = 0
 
+    sdr_rx.enable = True
+    while num_samples_read < num_samples:
+        num = min(samples_per_buffer, num_samples - num_samples_read)
+        sdr.sync_rx(raw, num)
+        samples = (raw[:, 0] + 1j * raw[:, 1]) / 2048.0
+        out[num_samples_read:num_samples_read + num] = samples[0:num]
+        num_samples_read += num
+        cnt += 1
 
+    sdr_rx.enable = False
+    return num_samples_read, cnt
+
+cnt = 0
+start_time = time.perf_counter()
+num_samples_read, cnt = bladerf_capture_samples(sdr, sdr_rx, raw, x, num_samples, buffer_size // bytes_per_sample)
 stop_time = time.perf_counter()
 elepsed = stop_time - start_time
 print(f"Time elapsed: {elepsed:.3f} seconds")
@@ -91,11 +89,11 @@ window_gain = np.sum(window)
 
 
 def fft_amplitude(frame: np.ndarray) -> np.ndarray:
-    windowed_frame = frame * window
-    #windowed_frame = frame 
+    #windowed_frame = frame * window
+    windowed_frame = frame 
     windowed_frame = np.abs(np.fft.fftshift(np.fft.fft(windowed_frame)))
     #windowed_frame = median_filter(windowed_frame, size=5) #/ window_gain
-    return windowed_frame / window_gain
+    return windowed_frame #/ window_gain
 
 
 #print(f"spectrogram.shape: {spectrogram.shape}, x.shape: {x.shape}, num_rows: {num_rows}, fft_size: {fft_size}")
